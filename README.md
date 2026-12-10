@@ -1,11 +1,13 @@
 # Hibiscus Teams
 
-Player teams for NeoForge (Minecraft 26.3): parties with an owner, officers and members, invites, allies and enemies,
+Player teams for NeoForge (Minecraft 26.3 and 26.4): parties with an owner, officers and members, invites, allies and enemies,
 server teams run by the admins, team chat, team tags and colours, and friendly fire, all from a small screen by the
 inventory or a full command set. Built on [Hibiscus Lib](https://github.com/hibiscus-software/hibiscus-lib), whose
 Teams API it implements, so mods such as Hibiscus Quests keep their progress per team.
 
-- **Requires:** NeoForge 26.3.0.0-beta or newer (every 26.3 build), Java 25, and Hibiscus Lib 1.4.1 or newer, on the server and every client.
+- **Requires:** Java 25 and, on the server and every client, the jar for your Minecraft version with Hibiscus Lib for
+  the same version: `+26.3` needs NeoForge 26.3.0.0-beta or newer and Hibiscus Lib 1.4.1 or newer; `+26.4` needs
+  NeoForge 26.4.0.0-beta or newer and Hibiscus Lib 1.5.0 or newer.
 - **License:** MIT.
 
 ![The Members tab](docs/images/members.png)
@@ -98,7 +100,9 @@ Setting keys: `name`, `tag`, `color` (`#RRGGBB`), `description`, `icon` (an item
 ### Admins
 
 Each group of admin commands has a permission node, granted to ops (level 2) by default, so a permissions mod can hand
-them out more finely.
+them out more finely. On Minecraft 26.4 the commands are for ops (level 2) only: 26.4 lets commands check only vanilla
+permissions, which a permissions mod can't answer for. The `hibiscusteams.admin.server` node still decides who may edit
+server teams from the screen on both versions.
 
 | Command | Permission node | What it does |
 |---|---|---|
@@ -198,15 +202,19 @@ do.
 ## Building
 
 ```sh
-./gradlew build                 # the mod jar in build/libs
-./gradlew runGameTestServer     # Hibiscus Teams' and Hibiscus Lib's game tests
-./gradlew runScreenshotClient   # every screen at GUI scales 1-4, into run/screenshotClient/screenshots/
+./gradlew build                       # the mod jar for every Minecraft version, in versions/<mc>/build/libs
+./gradlew runGameTestServer           # Hibiscus Teams' and Hibiscus Lib's game tests, on every Minecraft version
+./gradlew :26.4:runClient             # a dev client on one Minecraft version
+./gradlew :26.4:runScreenshotClient   # every screen at GUI scales 1-4, into run/26.4/screenshotClient/screenshots/
 ```
+
+One source tree builds every Minecraft version, with [Stonecutter](https://stonecutter.kikugie.dev/):
+[docs/VERSIONS.md](docs/VERSIONS.md).
 
 Hibiscus Lib comes from GitHub Packages, which needs a token even for public packages: put `gpr.user` (your GitHub
 user name) and `gpr.key` (a classic token with `read:packages`) in `~/.gradle/gradle.properties`. To work on Hibiscus
 Lib at the same time, clone it next to this repository as `hibiscus-lib/`, or pass `-Phibiscuslib_dir=<path>`; the
-build then uses your checkout instead.
+build then uses your checkout (Hibiscus Lib 1.5.0 or later) instead.
 
 Releases: see [docs/RELEASING.md](docs/RELEASING.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 

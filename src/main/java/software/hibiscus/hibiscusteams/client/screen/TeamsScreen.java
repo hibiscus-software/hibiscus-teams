@@ -231,7 +231,11 @@ public class TeamsScreen extends BaseScreen {
             boolean invited = selectedRow != null && invites.containsKey(selectedRow);
             join.active = selectedRow != null;
             join.setMessage(invited ? t("solo.accept") : t("solo.join"));
+            //? if >=26.4 {
+            /*decline.setVisible(invited);
+            *///?} else {
             decline.visible = invited;
+            //?}
         };
         list.onSelect(id -> {
             selectedRow = id;
@@ -411,12 +415,20 @@ public class TeamsScreen extends BaseScreen {
                 }));
         Runnable update = () -> {
             Relation relation = selectedTeam != null ? relations.get(selectedTeam) : null;
+            //? if >=26.4 {
+            /*primary.setVisible(relation != null);
+            *///?} else {
             primary.visible = relation != null;
+            //?}
             primary.active = officer;
             if (relation != null) {
                 primary.setMessage(t("allies.action." + relation.name().toLowerCase(Locale.ROOT)));
             }
+            //? if >=26.4 {
+            /*secondary.setVisible(relation == Relation.REQUEST_IN);
+            *///?} else {
             secondary.visible = relation == Relation.REQUEST_IN;
+            //?}
             secondary.active = officer;
         };
         list.onSelect(id -> {

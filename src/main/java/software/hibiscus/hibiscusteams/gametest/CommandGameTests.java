@@ -11,10 +11,18 @@ import java.util.List;
 import java.util.UUID;
 
 import com.mojang.authlib.GameProfile;
+//? if <26.4
+import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestion;
+import com.mojang.brigadier.suggestion.Suggestions;
 
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.commands.CommandSourceStack;
+//? if >=26.4 {
+/*import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.ServerPlayerSuggestionContext;
+*///?}
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
@@ -27,6 +35,7 @@ import software.hibiscus.hibiscuslib.api.team.TeamType;
 import software.hibiscus.hibiscusteams.team.Actor;
 import software.hibiscus.hibiscusteams.team.TeamData;
 import software.hibiscus.hibiscusteams.team.TeamManagerImpl;
+import software.hibiscus.hibiscusteams.team.TeamMessages;
 import software.hibiscus.hibiscusteams.team.TeamOps;
 
 // The commands as typed: argument parsing, quoted team names, player names, the disband confirmation, and admin
@@ -55,10 +64,29 @@ final class CommandGameTests {
     // or the source isn't allowed to use it.
     private static int run(CommandSourceStack source, String command) {
         try {
+            //? if >=26.4 {
+            /*// 26.4's Commands keeps no dispatcher: parse through its ParseBox, then run what it parsed.
+            return source.getServer().getCommands().parseBox().parse(command, ParseContext.of(source)).unpack()
+                    .executeAll(source, (context, success, result) -> {});
+            *///?} else {
             return source.getServer().getCommands().getDispatcher().execute(command, source);
+            //?}
         } catch (CommandSyntaxException e) {
             return -1;
         }
+    }
+
+    // What tab completion offers a player at the end of a partly typed command, as the server works it out.
+    private static List<String> suggestions(ServerPlayer player, String command) {
+        MinecraftServer server = player.level().getServer();
+        //? if >=26.4 {
+        /*Suggestions suggestions = server.getCommands().suggestionBox()
+                .parse(command, new ServerPlayerSuggestionContext(player)).computeSuggestions().join();
+        *///?} else {
+        CommandDispatcher<CommandSourceStack> dispatcher = server.getCommands().getDispatcher();
+        Suggestions suggestions = dispatcher.getCompletionSuggestions(dispatcher.parse(command, player.createCommandSourceStack())).join();
+        //?}
+        return suggestions.getList().stream().map(Suggestion::getText).toList();
     }
 
     private static void check(GameTestHelper helper, boolean condition, String message) {
@@ -107,6 +135,12 @@ final class CommandGameTests {
             expect(helper, a, "teams party settings no_such_key 1", 0);
             check(helper, party.tag().equals("CMD") && party.color() == 0x4FC78A && party.freeToJoin(), "party settings sets values");
             expect(helper, a, "teams party settings", 1);
+            // Tab completion: setting keys, the player's own party's members, parties they can join.
+            check(helper, suggestions(owner, "teams party settings ").contains("tag"), "settings keys are suggested");
+            check(helper, suggestions(owner, "teams party kick ").contains(guest.nameAndId().name()),
+                    "party kick suggests the party's members");
+            check(helper, suggestions(guest, "teams party join ").contains(TeamMessages.quote(partyName)),
+                    "party join suggests a free-to-join party");
             expect(helper, b, "teams party leave", 1);
             expect(helper, b, "teams party join \"" + partyName + "\"", 1);
             check(helper, party.isMember(guest.getUUID()), "party join takes a quoted name");

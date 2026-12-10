@@ -1,0 +1,12 @@
+// Stonecutter's controller: the root project. Each Minecraft version in stonecutter.json is a subproject
+// (versions/<minecraft_version>) built by build.gradle from the shared src/. The active version is the one the code in
+// src/ is currently written for; run "Reset active project" (back to 26.3, the vcs version) before committing.
+plugins {
+    id 'dev.kikugie.stonecutter'
+}
+
+stonecutter.active '26.3'
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}

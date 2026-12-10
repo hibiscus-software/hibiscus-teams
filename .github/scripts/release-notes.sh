@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Checks CHANGELOG.md is ready to release VERSION for MINECRAFT and writes that version's section, the release notes,
-# to OUT. The release's tag is vVERSION+MINECRAFT; each Minecraft version's branch has its own CHANGELOG.md.
-# Usage: .github/scripts/release-notes.sh VERSION MINECRAFT [CHANGELOG] [OUT]
-# Run it locally before tagging (bash .github/scripts/release-notes.sh 1.0.0 26.3); release.yml runs it on the tag.
+# Checks CHANGELOG.md is ready to release VERSION and writes that version's section, the release notes, to OUT. The
+# release's tag is vVERSION, and it ships every Minecraft version in stonecutter.json. (Releases before 1.1.0 had a
+# tag per Minecraft version, vVERSION+MINECRAFT; compare links from those still work.)
+# Usage: .github/scripts/release-notes.sh VERSION [CHANGELOG] [OUT]
+# Run it locally before tagging (bash .github/scripts/release-notes.sh 1.1.0); release.yml runs it on the tag.
 set -euo pipefail
 
-usage="usage: release-notes.sh VERSION MINECRAFT [CHANGELOG] [OUT]"
+usage="usage: release-notes.sh VERSION [CHANGELOG] [OUT]"
 version="${1:?${usage}}"
-minecraft="${2:?${usage}}"
-changelog="${3:-CHANGELOG.md}"
-out="${4:-release-notes.md}"
+changelog="${2:-CHANGELOG.md}"
+out="${3:-release-notes.md}"
 repo_url="https://github.com/hibiscus-software/hibiscus-teams"
 heading="## [${version}]"
-tag="v${version}+${minecraft}"
+tag="v${version}"
 tag_re="$(printf '%s' "${tag}" | sed 's/[.+]/\\&/g')"
 errors=0
 
@@ -50,10 +50,10 @@ else
   fi
 fi
 
-# Link definitions: the version's own (a compare from the branch's previous tag, or the tag's commits for the
-# branch's first release), and Unreleased comparing from this version's tag.
+# Link definitions: the version's own (a compare from the previous tag, or the tag's commits for the first release),
+# and Unreleased comparing from this version's tag.
 if ! grep -Eq "^\[${version//./\\.}\]: ${repo_url}/(compare/.+\.\.\.${tag_re}|commits/${tag_re})\$" "${changelog}"; then
-  fail "no '[${version}]: ${repo_url}/compare/vPREVIOUS...${tag}' link (or '.../commits/${tag}' for the branch's first release)"
+  fail "no '[${version}]: ${repo_url}/compare/vPREVIOUS...${tag}' link (or '.../commits/${tag}' for the first release)"
 fi
 if ! grep -Fxq "[Unreleased]: ${repo_url}/compare/${tag}...HEAD" "${changelog}"; then
   fail "the '[Unreleased]' link must be '${repo_url}/compare/${tag}...HEAD'"

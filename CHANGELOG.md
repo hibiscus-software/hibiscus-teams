@@ -5,10 +5,11 @@ All notable changes to Hibiscus Teams are listed here, newest first. The format 
 
 ## Versioning
 
-Versions are `MAJOR.MINOR.PATCH+MINECRAFT` (for example `1.0.0+26.3`), set by `mod_version` and `minecraft_version` in
-`gradle.properties`, and each is released as the tag `vMAJOR.MINOR.PATCH+MINECRAFT`. Each Minecraft version has its own
-branch and its own changelog; this one is Minecraft 26.3's (`main`). The same version number on two Minecraft versions
-has the same changes.
+Versions are `MAJOR.MINOR.PATCH`, set by `mod_version` in `gradle.properties`, and each is released as the tag
+`vMAJOR.MINOR.PATCH` with a jar for every supported Minecraft version, named `MAJOR.MINOR.PATCH+MINECRAFT` (for example
+`1.1.0+26.4`). They're built from the same sources, so the same version has the same changes on every Minecraft
+version, and this changelog covers them all. (Up to 1.0.1, each Minecraft version had its own branch and tags,
+`v1.0.1+26.3`.)
 
 - **PATCH** (1.0.0 → 1.0.1): bug fixes and small tweaks. Configs and saved teams carry over untouched.
 - **MINOR** (1.0.0 → 1.1.0): new features, commands or settings. Saved teams carry over.
@@ -19,11 +20,25 @@ date. How to cut a release is in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-09
+
+On Minecraft 26.3, needs Hibiscus Lib 1.4.1 or newer; on 26.4, Hibiscus Lib 1.5.0 or newer.
+
+### Added
+
+- **Minecraft 26.4.** Each release now has a jar for 26.4 (NeoForge 26.4.0.0-beta or later) as well as 26.3, with
+  the same features. Install the one for your Minecraft version, with Hibiscus Lib's build for the same version.
+  - On 26.4 the admin commands (`/teams server`, `/teams admin`) are for ops (level 2) only: 26.4 lets commands check
+    only vanilla permissions, so a permissions mod can't grant or take away their `hibiscusteams.admin.*` nodes there.
+    The `hibiscusteams.admin.server` node still decides who may edit server teams from the screen.
+
 ### Changed
 
-- Built against Hibiscus Lib 1.5.0 (still runs with 1.4.1 or newer). Developing against a local Hibiscus Lib checkout
-  (`includeBuild`) now needs Lib 1.5.0 or later, since Lib builds each Minecraft version as its own subproject. The
-  Gradle wrapper is 9.9.3, matching Lib.
+- **One source tree for every Minecraft version.** The build uses Stonecutter (docs/VERSIONS.md) instead of a branch
+  per version; releases are tagged `vX.Y.Z` and ship every version's jar (docs/RELEASING.md).
+- Built against Hibiscus Lib 1.5.0. Developing against a local Hibiscus Lib checkout (`includeBuild`) now needs Lib
+  1.5.0 or later, since Lib builds each Minecraft version as its own subproject too. The Gradle wrapper is 9.9.3,
+  matching Lib.
 
 ## [1.0.1] - 2026-10-16
 
@@ -76,6 +91,7 @@ The first release of Hibiscus Teams, for Minecraft 26.3. Needs Hibiscus Lib 1.2.
   player are copied into their player team.
 - A mod list icon and banner.
 
-[Unreleased]: https://github.com/hibiscus-software/hibiscus-teams/compare/v1.0.1+26.3...HEAD
+[Unreleased]: https://github.com/hibiscus-software/hibiscus-teams/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/hibiscus-software/hibiscus-teams/compare/v1.0.1+26.3...v1.1.0
 [1.0.1]: https://github.com/hibiscus-software/hibiscus-teams/compare/v1.0.0+26.3...v1.0.1+26.3
 [1.0.0]: https://github.com/hibiscus-software/hibiscus-teams/commits/v1.0.0+26.3

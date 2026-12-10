@@ -1,6 +1,6 @@
 # Hibiscus Teams
 
-Player teams for NeoForge, Minecraft 26.3, Java 25: player teams, parties with ranks, invites and allies, server
+Player teams for NeoForge, Minecraft 26.3 and 26.4, Java 25: player teams, parties with ranks, invites and allies, server
 teams, team chat and friendly fire, through a small GUI and a full command set (`/hibiscusteams`, alias `/teams`). It
 implements Hibiscus Lib's Teams API (`software.hibiscus.hibiscuslib.api.team`); Hibiscus Quests (`hibiscusquests`)
 stores progress per team through that API.
@@ -12,8 +12,8 @@ stores progress per team through that API.
   `Profiles`, `RateLimiter`) rather than writing your own. If Lib is missing something, change Lib in its own repo
   (bump its version; API changes only add default methods) instead of working around it here.
 - Building against Lib: from GitHub Packages (needs `gpr.user` / `gpr.key` in `~/.gradle/gradle.properties`), or a
-  local checkout through the `includeBuild` in `settings.gradle` (`../hibiscus-lib` by default; elsewhere pass
-  `-Phibiscuslib_dir=...`).
+  local checkout (Lib 1.5.0 or later) through the `includeBuild` in `settings.gradle` (`../hibiscus-lib` by default;
+  elsewhere pass `-Phibiscuslib_dir=...`), where each of our versions uses Lib's subproject for the same version.
 - Layout: `team/` is the server side (`TeamData` the Team, `TeamManagerImpl` the TeamManager and saving,
   `TeamStorage` the files, `TeamOps` every change with its checks and events, `TeamSetting` the editable
   properties), `command/` the commands, `config/` the server config, `network/` the payloads, the GUI requests'
@@ -34,34 +34,42 @@ stores progress per team through that API.
 - GUI: build on Hibiscus Lib's widgets and theme. Screens rebuild on every sync, so keep their state (tab, selection,
   unsaved settings) in fields, not widgets. Check every change with `./gradlew runScreenshotClient` (source set
   `src/screenshots`, never in a jar): it opens a flat creative world, sets up demo teams, screenshots every screen
-  state at GUI scales 1-3 on 1280x720 and scale 4 on 1440x960 into `run/screenshotClient/screenshots/`, and quits.
+  state at GUI scales 1-3 on 1280x720 and scale 4 on 1440x960 into `run/<v>/screenshotClient/screenshots/`, and
+  quits, on each Minecraft version.
   The smallest GUI to fit is 427x240 (scale 3 on 1280x720). The inventory button's sprite comes from
   `tools/gui_sprite_gen.py`.
 - Comments: a short comment above each class and non-obvious method saying what it's for, as in the code already.
 - License header on every Java file (the MIT block comment at the top of the existing sources).
-- 26.3 names: `Identifier` (not ResourceLocation), `GuiGraphicsExtractor` with `extractRenderState` /
+- Minecraft versions: one `src/` tree builds every version in `stonecutter.json` with Stonecutter (docs/VERSIONS.md).
+  Each version is a subproject, `:26.3` / `:26.4` in `versions/<v>/`, whose `gradle.properties` has its Minecraft and
+  NeoForge versions; `build.gradle` is shared. Code that differs goes in `//? if >=26.4 {` ... `//?} else {` ...
+  `//?}` comments, with the inactive branch inside `/* */`. Commit with 26.3 (the vcs version) active: run
+  `./gradlew "Reset active project"` before committing if you switched. VERSIONS.md lists what differs (26.4's
+  commands take only vanilla argument types, suggestion types and permission checks). Check every change on every
+  version: `./gradlew :26.4:compileJava` etc.
+- Names: `Identifier` (not ResourceLocation), `GuiGraphicsExtractor` with `extractRenderState` /
   `extractBackground`, `MouseButtonEvent` / `KeyEvent`, `minecraft.gui.setScreen(...)` / `minecraft.gui.screen()`,
   `InputConstants.MOUSE_BUTTON_LEFT` (= 1) and `MOUSE_BUTTON_RIGHT` (= 3). Config types are `LOCAL`, `CLIENT`,
-  `SYNCED` (the server config) and `STARTUP`. When unsure, grep the decompiled sources (unzip
-  `build/neoForm/neoFormJoined26.3-1/steps/patchUserDev/outputs.jar`), Hibiscus Lib or Arcforge.
-- NeoForge range: the jar declares every 26.3 build from 26.3.0.0-beta (`neo_version_range`) while compiling against
-  `neo_version`. To check an older build, run the already compiled classes on it in a fresh Minecraft workspace:
-  `rm -rf build/neoForm` then `./gradlew runGameTestServer -x compileJava -Pneo_version=26.3.0.0-beta
-  --no-configuration-cache --no-build-cache` (add `runScreenshotClient -x compileScreenshotsJava` for GUI changes).
+  `SYNCED` (the server config) and `STARTUP`. When unsure, grep a version's decompiled sources (unzip
+  `versions/<v>/build/neoForm/neoFormJoined<v>-1/steps/patchUserDev/outputs.jar`), Hibiscus Lib or Arcforge.
+- NeoForge range: each jar declares every build of its Minecraft version from the first beta (`neo_version_range`)
+  while compiling against `neo_version`. To check the oldest (`neo_version_floor`), run the already compiled classes
+  on it in a fresh Minecraft workspace: `rm -rf versions/*/build/neoForm` then `./gradlew runGameTestServer -x
+  compileJava -Pneo_floor --no-configuration-cache --no-build-cache` (add `runScreenshotClient -x
+  compileScreenshotsJava` for GUI changes).
   Otherwise the workspace made for `neo_version` can come back from the cache and the run fails with a
   NoClassDefFoundError. Something that differs between builds is looked up by name, as
   `HibiscusTeams.syncedConfigType()` does for `ModConfig.Type.SYNCED` (`SERVER` before 26.3.0.37-beta).
-- Item stacks can't be made during mod construction or client setup in 26.3 (data components aren't bound yet): use
+- Item stacks can't be made during mod construction or client setup (data components aren't bound yet): use
   suppliers.
-- Tests: `./gradlew build runGameTestServer`. Gametests live in `gametest/` and are registered in
+- Tests: `./gradlew build runGameTestServer` (every version). Gametests live in `gametest/` and are registered in
   `HibiscusTeamsGameTests`; Hibiscus Lib's run alongside them (`neoforge.enabledGameTestNamespaces`) and must keep
   passing.
 - Changes go under `## [Unreleased]` in CHANGELOG.md as they're made.
-- Releasing: follow docs/RELEASING.md. A pushed `v<mod_version>+<minecraft_version>` tag (e.g. `v1.0.0+26.3`) runs
-  `.github/workflows/release.yml`: a GitHub Release with the jar, and CurseForge once `CURSEFORGE_PROJECT_ID` is set.
+- Releasing: follow docs/RELEASING.md. A pushed `v<mod_version>` tag (e.g. `v1.1.0`) runs
+  `.github/workflows/release.yml`, which builds every Minecraft version: a GitHub Release with each version's jar
+  (`<version>+<minecraft_version>`), and CurseForge once `CURSEFORGE_PROJECT_ID` is set.
   The README's images are crops of the screenshot harness's scale 2 shots, in `docs/images/`; refresh them when the
   GUI changes.
 - Commits and PRs: the maintainer commits, pushes and opens PRs. Don't run `git commit`, and don't add yourself as a
   co-author; hand over a one-line commit message and the PR text instead.
-- Minecraft versions: one branch each; `main` is the newest, `mc/<major.minor>` the others. The same version number
-  has the same changes on every branch: make a change on one branch and cherry-pick it to the others.

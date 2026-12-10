@@ -1,11 +1,10 @@
 name: Release
 
-# Pushing a version tag, v<mod_version>+<minecraft_version> (git tag -a v1.0.0+26.3 -m "Hibiscus Teams 1.0.0 for
-# Minecraft 26.3" && git push origin v1.0.0+26.3), builds that commit, checks it, publishes a GitHub Release with the
-# mod jar and that version's changelog section, then uploads the jar and notes to CurseForge.
-# Each Minecraft version has its own branch (main for the newest, mc/<major.minor> for the others), and its tags are
-# cut from it. A tag with a pre-release part (v1.1.0-beta.1+26.3) is published as a pre-release. See
-# docs/RELEASING.md.
+# Pushing a version tag, v<mod_version> (git tag -a v1.1.0 -m "Hibiscus Teams 1.1.0" && git push origin v1.1.0),
+# builds that commit for every Minecraft version in stonecutter.json, checks it, publishes one GitHub Release with each
+# version's mod jar and the changelog section, then uploads each version's jar and the notes to CurseForge. Jars are
+# named <version>+<minecraft_version> (hibiscusteams-1.1.0+26.4.jar). A tag with a pre-release part (v1.1.0-beta.1) is
+# published as a pre-release. See docs/RELEASING.md.
 on:
   push:
     tags:
@@ -20,8 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
-      minecraft: ${{ steps.version.outputs.minecraft }}
-      jar: ${{ steps.version.outputs.jar }}
+      minecraft_versions: ${{ steps.version.outputs.minecraft_versions }}
     # Hibiscus Lib comes from GitHub Packages, which needs a token even for public packages: the organisation's
     # HIBISCUS_PACKAGES_TOKEN (read:packages) if it's set, else this workflow's own token.
     env:
@@ -46,80 +44,87 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      # The tag must be v<mod_version>+<minecraft_version>, so v1.1.0+26.3 can't ship a jar built as 1.0.0, or one built
-      # from another Minecraft version's branch.
-      - name: Check the tag matches mod_version and minecraft_version
+      # The tag must be v<mod_version>, so v1.2.0 can't ship jars built as 1.1.0. The Minecraft versions are
+      # stonecutter.json's.
+      - name: Check the tag matches mod_version
         id: version
         run: |
           mod_version="$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
-          minecraft_version="$(grep -E '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
-          expected="v${mod_version}+${minecraft_version}"
-          echo "Tag: ${GITHUB_REF_NAME}, expected: ${expected}"
+          minecraft_versions="$(jq -r '.versions | join(" ")' stonecutter.json)"
+          expected="v${mod_version}"
+          echo "Tag: ${GITHUB_REF_NAME}, expected: ${expected}, Minecraft: ${minecraft_versions}"
           if [ "${GITHUB_REF_NAME}" != "${expected}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} doesn't match ${expected} (mod_version and minecraft_version in gradle.properties)"
+            echo "::error::Tag ${GITHUB_REF_NAME} doesn't match ${expected} (mod_version in gradle.properties)"
             exit 1
           fi
-          echo "MINECRAFT=${minecraft_version}" >> "$GITHUB_ENV"
           echo "VERSION=${mod_version}" >> "$GITHUB_ENV"
-          echo "JAR=build/libs/hibiscusteams-${mod_version}+${minecraft_version}.jar" >> "$GITHUB_ENV"
+          echo "MINECRAFT_VERSIONS=${minecraft_versions}" >> "$GITHUB_ENV"
           echo "version=${mod_version}" >> "$GITHUB_OUTPUT"
-          echo "minecraft=${minecraft_version}" >> "$GITHUB_OUTPUT"
-          echo "jar=hibiscusteams-${mod_version}+${minecraft_version}.jar" >> "$GITHUB_OUTPUT"
+          echo "minecraft_versions=$(jq -c '.versions' stonecutter.json)" >> "$GITHUB_OUTPUT"
 
       # The release notes are the version's section of CHANGELOG.md, which must be dated, without its
       # "Suggested version" line, with an Unreleased section above it and with its compare links.
       - name: Check CHANGELOG.md and extract release notes
         run: |
-          bash .github/scripts/release-notes.sh "${VERSION}" "${MINECRAFT}" CHANGELOG.md release-notes.md
+          bash .github/scripts/release-notes.sh "${VERSION}" CHANGELOG.md release-notes.md
           cat release-notes.md
 
       - name: Build
         run: ./gradlew build
 
-      # Hibiscus Teams' game tests and Hibiscus Lib's, as in build.yml.
+      # Hibiscus Teams' game tests and Hibiscus Lib's, on every Minecraft version, as in build.yml.
       - name: Run game tests
         run: ./gradlew runGameTestServer
 
-      - name: Check the jar was built
+      # Each Minecraft version's jar, gathered into release-files/ for the GitHub Release and CurseForge.
+      - name: Check the jars were built
         run: |
-          if [ ! -f "${JAR}" ]; then
-            echo "::error::${JAR} wasn't built"
-            echo "build/libs has:"
-            ls build/libs
-            exit 1
-          fi
+          mkdir release-files
+          missing=0
+          for mc in ${MINECRAFT_VERSIONS}; do
+            jar="versions/${mc}/build/libs/hibiscusteams-${VERSION}+${mc}.jar"
+            if [ -f "${jar}" ]; then
+              cp "${jar}" release-files/
+            else
+              echo "::error::${jar} wasn't built"
+              ls "versions/${mc}/build/libs" || true
+              missing=1
+            fi
+          done
+          exit "${missing}"
 
-      # The GitHub Release's notes are the changelog section plus a line saying what to install.
+      # The GitHub Release's notes are the changelog section plus which jar to install. The Hibiscus Lib version named is
+      # the oldest each jar's neoforge.mods.toml accepts.
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          lib_version="$(grep -E '^hibiscuslib_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
+          lib_range="$(grep -A3 'modId="hibiscuslib"' src/main/resources/META-INF/neoforge.mods.toml | grep -oE 'versionRange="\[[^,]+' | cut -d[ -f2)"
           {
             cat release-notes.md
             echo
             echo "---"
             echo
-            echo "**$(basename "${JAR}")** goes in your mods folder, on the server and every client, with [Hibiscus Lib](https://github.com/hibiscus-software/hibiscus-lib/releases) ${lib_version} or newer."
+            echo "Put the jar for your Minecraft version in your mods folder, on the server and every client, with [Hibiscus Lib](https://github.com/hibiscus-software/hibiscus-lib/releases) ${lib_range} or newer for the same Minecraft version:"
+            echo
+            for mc in ${MINECRAFT_VERSIONS}; do
+              echo "- Minecraft ${mc}: **hibiscusteams-${VERSION}+${mc}.jar**"
+            done
           } > github-notes.md
           prerelease=()
-          case "${VERSION}" in *-*) prerelease=(--prerelease) ;; esac
-          # Only main's full releases (the newest Minecraft version) are marked latest, not backports or pre-releases.
-          latest=(--latest=false)
-          if [ "${#prerelease[@]}" -eq 0 ] && git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then latest=(--latest); fi
-          gh release create "${GITHUB_REF_NAME}" "${JAR}" \
-            --title "Hibiscus Teams ${VERSION} for Minecraft ${MINECRAFT}" \
+          latest=(--latest)
+          case "${VERSION}" in *-*) prerelease=(--prerelease); latest=(--latest=false) ;; esac
+          gh release create "${GITHUB_REF_NAME}" release-files/*.jar \
+            --title "Hibiscus Teams ${VERSION}" \
             --notes-file github-notes.md \
             --verify-tag \
             "${prerelease[@]}" "${latest[@]}"
 
-      # The jar and notes the curseforge job uploads, so it sends exactly what the GitHub Release has.
-      - name: Gather the jar and release notes
-        run: |
-          mkdir release-files
-          cp "${JAR}" release-notes.md release-files/
+      # The jars and notes the curseforge jobs upload, so they send exactly what the GitHub Release has.
+      - name: Gather the jars and release notes
+        run: cp release-notes.md release-files/
 
-      - name: Keep the jar and release notes for CurseForge
+      - name: Keep the jars and release notes for CurseForge
         uses: actions/upload-artifact@v4
         with:
           name: release-files
@@ -127,23 +132,28 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # A job of its own, so if CurseForge rejects the upload, "Re-run failed jobs" retries only this. Skipped until the
-  # CURSEFORGE_PROJECT_ID repository variable is set (the project's numeric id, from its CurseForge page).
+  # One job per Minecraft version, so if CurseForge rejects an upload, "Re-run failed jobs" retries only that one.
+  # Skipped until the CURSEFORGE_PROJECT_ID repository variable is set (the project's numeric id, from its CurseForge
+  # page).
   curseforge:
     needs: release
     if: ${{ vars.CURSEFORGE_PROJECT_ID != '' }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        minecraft: ${{ fromJSON(needs.release.outputs.minecraft_versions) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Get the jar and release notes
+      - name: Get the jars and release notes
         uses: actions/download-artifact@v4
         with:
           name: release-files
           path: release-files
 
-      # Pre-release versions (1.1.0-beta.1+26.3) go up as beta files. The token is the CURSEFORGE_TOKEN repository
+      # Pre-release versions (1.1.0-beta.1) go up as beta files. The token is the CURSEFORGE_TOKEN repository
       # secret; CURSEFORGE_REQUIRED (a repository variable) holds Hibiscus Lib's CurseForge slug, listed as a required
       # dependency (left out while the variable is empty).
       - name: Upload to CurseForge
@@ -152,9 +162,9 @@ jobs:
         run: |
           python3 .github/scripts/curseforge_upload.py \
             --project "${{ vars.CURSEFORGE_PROJECT_ID }}" \
-            --jar "release-files/${{ needs.release.outputs.jar }}" \
+            --jar "release-files/hibiscusteams-${{ needs.release.outputs.version }}+${{ matrix.minecraft }}.jar" \
             --notes release-files/release-notes.md \
             --version "${{ needs.release.outputs.version }}" \
-            --minecraft "${{ needs.release.outputs.minecraft }}" \
+            --minecraft "${{ matrix.minecraft }}" \
             --java 25 \
             --required "${{ vars.CURSEFORGE_REQUIRED }}"

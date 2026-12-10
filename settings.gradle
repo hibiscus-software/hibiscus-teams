@@ -7,19 +7,30 @@ pluginManagement {
 
 plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+    // One source tree for several Minecraft versions: //? if comments switch version-specific code (docs/VERSIONS.md).
+    id 'dev.kikugie.stonecutter' version '0.10.1'
 }
 
 rootProject.name = 'hibiscusteams'
 
-// Develop against a local Hibiscus Lib checkout instead of the published jar, when there is one.
+// The Minecraft versions built, and the one committed code is written for (vcs), are in stonecutter.json.
+stonecutter {
+    create(rootProject, file('stonecutter.json'))
+}
+
+// Develop against a local Hibiscus Lib checkout instead of the published jars, when there is one.
 // Point at it with -Phibiscuslib_dir=... or hibiscuslib_dir in ~/.gradle/gradle.properties; default ../hibiscus-lib.
-// Each Minecraft version is a subproject there (:26.3, :26.4; Hibiscus Lib 1.5.0 or later): use this mod's
-// minecraft_version. Hibiscus Lib's build needs Gradle 9.7 or later, which this wrapper is.
+// Lib (1.5.0 or later) builds each Minecraft version as a subproject too (:26.3, :26.4), so each of ours gets the
+// matching one: hibiscuslib:<hibiscuslib_version>+26.4 is Lib's :26.4. Lib's build needs Gradle 9.7 or later.
 def hibiscusLib = file(providers.gradleProperty('hibiscuslib_dir').getOrElse('../hibiscus-lib'))
 if (hibiscusLib.isDirectory()) {
+    def libVersion = providers.gradleProperty('hibiscuslib_version').get()
+    def minecraftVersions = new groovy.json.JsonSlurper().parse(file('stonecutter.json')).versions
     includeBuild(hibiscusLib) {
         dependencySubstitution {
-            substitute module('software.hibiscus.hibiscuslib:hibiscuslib') using project(":${providers.gradleProperty('minecraft_version').get()}")
+            minecraftVersions.each { mc ->
+                substitute module("software.hibiscus.hibiscuslib:hibiscuslib:${libVersion}+${mc}") using project(":${mc}")
+            }
         }
     }
 }
