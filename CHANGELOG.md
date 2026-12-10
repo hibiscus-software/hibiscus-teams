@@ -19,6 +19,12 @@ date. How to cut a release is in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- Built against Hibiscus Lib 1.5.0 (still runs with 1.4.1 or newer). Developing against a local Hibiscus Lib checkout
+  (`includeBuild`) now needs Lib 1.5.0 or later, since Lib builds each Minecraft version as its own subproject. The
+  Gradle wrapper is 9.9.3, matching Lib.
+
 ## [1.0.1] - 2026-10-16
 
 Needs Hibiscus Lib 1.4.1 or newer.

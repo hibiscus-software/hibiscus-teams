@@ -13,11 +13,13 @@ rootProject.name = 'hibiscusteams'
 
 // Develop against a local Hibiscus Lib checkout instead of the published jar, when there is one.
 // Point at it with -Phibiscuslib_dir=... or hibiscuslib_dir in ~/.gradle/gradle.properties; default ../hibiscus-lib.
+// Each Minecraft version is a subproject there (:26.3, :26.4; Hibiscus Lib 1.5.0 or later): use this mod's
+// minecraft_version. Hibiscus Lib's build needs Gradle 9.7 or later, which this wrapper is.
 def hibiscusLib = file(providers.gradleProperty('hibiscuslib_dir').getOrElse('../hibiscus-lib'))
 if (hibiscusLib.isDirectory()) {
     includeBuild(hibiscusLib) {
         dependencySubstitution {
-            substitute module('software.hibiscus.hibiscuslib:hibiscuslib') using project(':')
+            substitute module('software.hibiscus.hibiscuslib:hibiscuslib') using project(":${providers.gradleProperty('minecraft_version').get()}")
         }
     }
 }
