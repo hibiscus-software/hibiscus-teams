@@ -52,11 +52,21 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # The classes compiled against neo_version, run on each Minecraft version's oldest NeoForge (neo_version_floor)
-  # without recompiling, so a call that newer builds changed shows up as a linkage error. A job of its own with Gradle's
-  # cache off: a Minecraft workspace restored from the cache, or left by the normal game tests, is the one made for
-  # neo_version, and the run then fails with a NoClassDefFoundError for a newer NeoForge interface.
+      # The compiled classes, for the oldest-neoforge job to run without compiling.
+      - name: Keep the compiled classes
+        uses: actions/upload-artifact@v4
+        with:
+          name: classes
+          path: versions/*/build/classes/java/main
+          if-no-files-found: error
+          retention-days: 1
+
+  # The classes the build job compiled against neo_version, run on each Minecraft version's oldest NeoForge
+  # (neo_version_floor) without recompiling, so a call that newer builds changed shows up as a linkage error. A runner
+  # of its own that never sets up the neo_version Minecraft workspace, with Gradle's cache off: with that workspace on
+  # the machine, the run fails with a NoClassDefFoundError for a newer NeoForge interface.
   oldest-neoforge:
+    needs: build
     runs-on: ubuntu-latest
     env:
       GITHUB_ACTOR: ${{ github.actor }}
@@ -79,10 +89,11 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Compile against neo_version
-        run: ./gradlew compileJava --no-configuration-cache --no-build-cache
+      - name: Get the compiled classes
+        uses: actions/download-artifact@v4
+        with:
+          name: classes
+          path: versions
 
       - name: Run game tests on the oldest NeoForge
-        run: |
-          rm -rf versions/*/build/neoForm
-          ./gradlew runGameTestServer -x compileJava -Pneo_floor --no-configuration-cache --no-build-cache
+        run: ./gradlew runGameTestServer -x compileJava -Pneo_floor --no-configuration-cache --no-build-cache
